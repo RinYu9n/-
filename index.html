@@ -4,6 +4,7 @@
     版本号 1.4.0   —— 主.次.修订；功能改版进“次”，缺陷修复进“修订”
     构建号 20261207.1 —— 日期.当日构建序号，每次发布必递增
   变更记录：
+    1.5.0 (2026.12.07.3)  非遗列表改为分批渲染（首屏 10 条，滚动到底自动加载更多）
     1.4.0 (2026.12.07.1)  土楼改用 WebGL2 光线步进引擎并内嵌单文件；
                           切离土楼页暂停渲染（不再销毁 WebGL 上下文）以规避 iOS 内存崩溃；
                           非遗目录恢复显示；新增 ?crashlog 诊断面板
@@ -14,8 +15,8 @@
 <head>
 <script>window.__TL_DISABLED=true;</script>
 <meta charset="utf-8">
-<meta name="app-version" content="1.4.0">
-<meta name="app-build" content="2026.12.07.1">
+<meta name="app-version" content="1.5.0">
+<meta name="app-build" content="2026.12.07.3">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#8d2f23">
 <meta name="description" content="闽南文化小答：闽南非遗、俗语、文化地图的纯前端问答原型。">
@@ -1181,7 +1182,7 @@ width:100vw!important;height:calc(100dvh - 88px)!important;z-index:1!important;b
     <div class="side-foot">
       <span class="side-wordmark mnnu-wordmark" role="img" aria-label="闽南师范大学"></span>
       <span id="sideCount">知识库</span><br>
-      网页原型 v1.4.0<br>Build 20261207.1<br>
+      网页原型 v1.5.0<br>Build 20261207.3<br>
       <a href="https://www.ihchina.cn/project.html" target="_blank" rel="noopener noreferrer">数据来源：中国非物质文化遗产网等</a>
     </div>
   </aside>
@@ -1471,7 +1472,7 @@ window.__TLB="PCFkb2N0eXBlIGh0bWw+DQo8aHRtbCBsYW5nPSJ6aC1DTiI+DQo8aGVhZD4NCjxtZX
       <button class="btn-solid" id="resetChat" type="button">清空对话</button>
       <button class="btn-ghost" id="closeAbout2" type="button">知道了</button>
     </div>
-    <p class="fine">原型版本 v1.4.0（Build 20261207.1）</p>
+    <p class="fine">原型版本 v1.5.0（Build 20261207.3）</p>
   </div>
 </div>
 
@@ -8513,6 +8514,7 @@ window.__TLB="PCFkb2N0eXBlIGh0bWw+DQo8aHRtbCBsYW5nPSJ6aC1DTiI+DQo8aGVhZD4NCjxtZX
   /* ================= 非遗导览 ================= */
   var filters = $("#filters");
   var heritageList = $("#heritageList");
+  var kbLimit = 10;
   var kbSearch = $("#kbSearch");
   var kbCount = $("#kbCount");
   var kbClear = $("#kbClear");
@@ -8545,7 +8547,10 @@ window.__TLB="PCFkb2N0eXBlIGh0bWw+DQo8aHRtbCBsYW5nPSJ6aC1DTiI+DQo8aGVhZD4NCjxtZX
       return hay.indexOf(q) !== -1;
     });
 
-    kbCount.textContent = "共 " + KB.length + " 条 · 当前 " + list.length + " 条";
+    var kbTotal = list.length;
+    list = list.slice(0, kbLimit);
+
+  kbCount.textContent = "共 " + KB.length + " 条 · 当前 " + list.length + " 条";
     kbCount.classList.remove("count-pop");
     void kbCount.offsetWidth;
     kbCount.classList.add("count-pop");
@@ -8571,6 +8576,25 @@ window.__TLB="PCFkb2N0eXBlIGh0bWw+DQo8aHRtbCBsYW5nPSJ6aC1DTiI+DQo8aGVhZD4NCjxtZX
       '<div class="list-end" id="listEnd"><span class="list-end-emblem mnnu-emblem" aria-hidden="true"></span>博文 · 达理 · 砺志 · 笃行<small>闽南师范大学 · 闽南文化研究院</small></div>';
 
     observeListEnd();
+
+    if (kbTotal > list.length) {
+      var moreBtn = document.createElement("button");
+      moreBtn.type = "button";
+      moreBtn.className = "btn-small";
+      moreBtn.id = "heritageMore";
+      moreBtn.textContent = "\u52a0\u8f7d\u66f4\u591a\uff08" + list.length + "/" + kbTotal + "\uff09";
+      moreBtn.style.cssText = "display:block;margin:14px auto 8px";
+      moreBtn.addEventListener("click", function () { kbLimit += 10; renderHeritage(); });
+      heritageList.appendChild(moreBtn);
+      if ("IntersectionObserver" in window) {
+        var io = new IntersectionObserver(function (es) {
+          for (var i = 0; i < es.length; i++) {
+            if (es[i].isIntersecting) { io.disconnect(); kbLimit += 10; renderHeritage(); return; }
+          }
+        }, { rootMargin: "300px 0px" });
+        io.observe(moreBtn);
+      }
+    }
   }
 
   kbSearch.addEventListener("input", renderHeritage);
