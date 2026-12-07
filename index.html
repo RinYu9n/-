@@ -4,6 +4,8 @@
     版本号 1.4.0   —— 主.次.修订；功能改版进“次”，缺陷修复进“修订”
     构建号 20261207.1 —— 日期.当日构建序号，每次发布必递增
   变更记录：
+    1.12.3 (2026.12.07.28) 修复安卓（红米等）点选区县 / 点重播后，2D 地图上残留一块金色焦点框：
+                          关掉 .dist 的焦点框，指针点选后主动 blur
     1.12.2 (2026.12.07.27) 3D 地块配色改朱砂红（顶面 #4a1712、侧面 #5a1c13），比暖褐星空背景亮一档；
                           选中区县提亮为 #b04a30，点位标记改金色以免和红底糊在一起
     1.12.1 (2026.12.07.26) 3D 地图配色：地块改青绿（顶面/侧面都提亮），和暖褐星空背景拉开区分；
@@ -31,8 +33,8 @@
 <head>
 <script>window.__TL_DISABLED=true;</script>
 <meta charset="utf-8">
-<meta name="app-version" content="1.12.2">
-<meta name="app-build" content="2026.12.07.27">
+<meta name="app-version" content="1.12.3">
+<meta name="app-build" content="2026.12.07.28">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#8d2f23">
 <meta name="description" content="闽南文化小答：闽南非遗、俗语、文化地图的纯前端问答原型。">
@@ -1204,6 +1206,10 @@ background:
 #mapSvg .dist[aria-current="true"],#mapSvg .dist:hover,#mapSvg .dist:focus-visible{
   fill:transparent!important;stroke:none!important;filter:none!important;
 }
+/* 安卓（红米等）触屏点选后会把焦点留在 SVG 区县上，并给 [tabindex] 画一个金色焦点框；
+   这里把 .dist 的焦点框彻底关掉，点击后的焦点清理由下面的 click 处理器负责 */
+#mapSvg .dist{outline:none!important}
+#mapSvg .dist:focus,#mapSvg .dist:focus-visible,#mapSvg .dist:active{outline:none!important}
 </style>
 </head>
 <body>
@@ -1253,7 +1259,7 @@ background:
     <div class="side-foot">
       <span class="side-wordmark mnnu-wordmark" role="img" aria-label="闽南师范大学"></span>
       <span id="sideCount">知识库</span><br>
-      网页原型 v1.12.2<br>Build 20261207.27<br>
+      网页原型 v1.12.3<br>Build 20261207.28<br>
       <a href="https://www.ihchina.cn/project.html" target="_blank" rel="noopener noreferrer">数据来源：中国非物质文化遗产网等</a>
     </div>
   </aside>
@@ -1544,7 +1550,7 @@ window.__TLB="PCFkb2N0eXBlIGh0bWw+DQo8aHRtbCBsYW5nPSJ6aC1DTiI+DQo8aGVhZD4NCjxtZX
       <button class="btn-solid" id="resetChat" type="button">清空对话</button>
       <button class="btn-ghost" id="closeAbout2" type="button">知道了</button>
     </div>
-    <p class="fine">原型版本 v1.12.2（Build 20261207.27）</p>
+    <p class="fine">原型版本 v1.12.3（Build 20261207.28）</p>
   </div>
 </div>
 
@@ -9187,7 +9193,11 @@ function renderHeritage() {
 
   mapSvg.addEventListener("click", function (ev) {
     var g = ev.target.closest("[data-dist]");
-    if (g) showDistrict(g.getAttribute("data-dist"));
+    if (!g) return;
+    showDistrict(g.getAttribute("data-dist"));
+    /* 指针/触屏点选后主动收掉焦点：部分安卓浏览器会把焦点留在 SVG 上并画出焦点框，
+       切回 2D（比如点「重播」）时那个框就会露出来。键盘 Enter 触发的 click detail 为 0，不受影响 */
+    if (ev.detail > 0 && g.blur) g.blur();
   });
   mapSvg.addEventListener("keydown", function (ev) {
     var g = ev.target.closest("[data-dist]");
