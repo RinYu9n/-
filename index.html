@@ -4,6 +4,19 @@
     版本号 1.4.0   —— 主.次.修订；功能改版进“次”，缺陷修复进“修订”
     构建号 20261207.1 —— 日期.当日构建序号，每次发布必递增
   变更记录：
+    1.12.2 (2026.12.07.27) 3D 地块配色改朱砂红（顶面 #4a1712、侧面 #5a1c13），比暖褐星空背景亮一档；
+                          选中区县提亮为 #b04a30，点位标记改金色以免和红底糊在一起
+    1.12.1 (2026.12.07.26) 3D 地图配色：地块改青绿（顶面/侧面都提亮），和暖褐星空背景拉开区分；
+                          选中区县改朱红，描边仍为暖金
+    1.12.0 (2026.12.07.25) 3D 地图与 2D 对齐：抬升时按整图包围盒取景（北朝上、全图居中、不再自动
+                          追着芗城跑）；3D 场景改暗底星空，地块换深色并加暖白顶面描边 + 沿线流光
+    1.11.1 (2026.12.07.24) 2D 走线视觉加强：走线光点更大更亮（白芯 + 暖光晕 + 投影），
+                          三层描边整体加亮（辉光 17px/blur 4px/opacity .42，内芯提亮）
+    1.11.0 (2026.12.07.23) 2D 文化地图轮廓改为 requestAnimationFrame 时间轴“爬行”显影：
+                          4/4/3 三批递进（几段短弧 → 更多 → 几乎连成），全图走完才暖白过曝，
+                          过曝峰值后才抬升 3D；3D→2D 只从空白重走线、不爆炸；新增「重播」入口
+    1.8.1 (2026.12.07.9)  2D/3D 切换时区县轮廓描边“书写”动画（切 3D 先走线条再抬升，切回先落平再走线）
+    1.8.0 (2026.12.07.8)  2D 地图：区县轮廓加流动描边（三层虚线 + 辉光，参考神鲁肃技能动效）
     1.7.1 (2026.12.07.7)  去掉黑场过渡；影院模式联动隐藏站点侧栏（Esc 退出）
     1.7.0 (2026.12.07.6)  土楼：取景切换改为抛物线飞行运镜；新增影院模式（隐藏 UI）；切换时刻加入黑场淡入淡出
     1.6.0 (2026.12.07.4)  土楼：闲置 6 秒后自动运镜（缓慢环视）；渲染分辨率提高（桌面 0.75、手机 0.62）
@@ -18,8 +31,8 @@
 <head>
 <script>window.__TL_DISABLED=true;</script>
 <meta charset="utf-8">
-<meta name="app-version" content="1.7.1">
-<meta name="app-build" content="2026.12.07.7">
+<meta name="app-version" content="1.12.2">
+<meta name="app-build" content="2026.12.07.27">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#8d2f23">
 <meta name="description" content="闽南文化小答：闽南非遗、俗语、文化地图的纯前端问答原型。">
@@ -832,7 +845,7 @@
   }
   .map-action:hover{background:#f8e5d4;}
   .map-action.on{background:var(--red-deep);border-color:var(--red-deep);color:#fff6ea;}
-  .map-3d{position:absolute;inset:0;display:none;background:linear-gradient(180deg,#fbf4e6,#f1e3cb);}
+  .map-3d{position:absolute;inset:0;display:none;background:transparent;}
   .map-3d canvas{display:block;width:100%;height:100%;}
   .map-canvas.mode-3d .map-svg,.map-canvas.mode-3d .map-labels{display:none;}
   .map-canvas.mode-3d .map-3d{display:block;}
@@ -1137,6 +1150,61 @@
 #tulouRayFrame{position:fixed!important;left:0!important;right:0!important;top:0!important;
 width:100vw!important;height:calc(100dvh - 88px)!important;z-index:1!important;border:0}
 }</style>
+<style>
+/* 文化地图 2D 轮廓“爬行”显影（参考 三国杀·神鲁肃 技能四帧：几段短弧 → 更多 → 几乎连成 → 过曝闪白）
+   时间轴完全由 JS（requestAnimationFrame）驱动，这里禁止任何 animation：
+   路径 pathLength=1，每帧只写 stroke-dashoffset（1 = 空白，0 = 整条亮完）。 */
+.flow-layer{pointer-events:none}
+.flow-layer path{fill:none;stroke-linejoin:round;stroke-linecap:round;stroke-dasharray:1;stroke-dashoffset:1}
+.flow-layer .f-glow{stroke:#f0b25c;stroke-width:17;opacity:.42;filter:blur(4px)}
+.flow-layer .f-line{stroke:#fff2d8;stroke-width:3.4;opacity:1}
+.flow-layer .f-line.d2{stroke:#ffe6bb;stroke-width:1.9;opacity:.9}
+.flow-flash{position:absolute;inset:0;z-index:4;pointer-events:none;opacity:0;transform:scale(.35);transform-origin:50% 50%;
+  background:radial-gradient(circle at 50% 50%, #fffdf6 0%, #fff4e0 34%, #ffd9a0 64%, rgba(255,190,120,0) 100%)}
+@media (prefers-reduced-motion: reduce){.flow-flash{display:none}}
+</style>
+<style>
+#mapCanvas{overflow:hidden;background:#120d09}
+#mapCanvas::before{content:"";position:absolute;inset:0;z-index:0;pointer-events:none;opacity:.95;
+background-image:
+ radial-gradient(1.6px 1.6px at 23px 31px, rgba(255,246,226,1) 50%, rgba(0,0,0,0) 51%),
+ radial-gradient(1.2px 1.2px at 71px 93px, rgba(255,255,255,.95) 50%, rgba(0,0,0,0) 51%),
+ radial-gradient(2px 2px at 128px 47px, rgba(255,214,156,1) 50%, rgba(0,0,0,0) 51%),
+ radial-gradient(1.4px 1.4px at 167px 121px, rgba(255,236,200,.9) 50%, rgba(0,0,0,0) 51%),
+ radial-gradient(2.4px 2.4px at 96px 158px, rgba(255,196,120,.95) 50%, rgba(0,0,0,0) 51%),
+ radial-gradient(1.2px 1.2px at 41px 74px, rgba(255,250,238,.9) 50%, rgba(0,0,0,0) 51%),
+ radial-gradient(1px 1px at 12px 122px, rgba(255,255,255,.8) 50%, rgba(0,0,0,0) 51%),
+ radial-gradient(1.8px 1.8px at 152px 12px, rgba(255,228,182,.9) 50%, rgba(0,0,0,0) 51%);
+background-size: 150px 150px, 175px 175px, 205px 205px, 235px 235px, 260px 260px, 120px 120px, 100px 100px, 190px 190px;
+background-color:#120d09;
+animation:tlStars 9s ease-in-out infinite alternate}
+#mapCanvas::after{content:"";position:absolute;inset:0;z-index:0;pointer-events:none;
+background:
+ radial-gradient(circle at 30% 35%, rgba(180,96,44,.22), rgba(0,0,0,0) 55%),
+ radial-gradient(circle at 72% 68%, rgba(120,64,120,.18), rgba(0,0,0,0) 60%),
+ radial-gradient(circle at 50% 120%, rgba(255,170,90,.14), rgba(0,0,0,0) 60%),
+ radial-gradient(circle at 50% 50%, rgba(0,0,0,0) 45%, rgba(6,4,3,.55) 100%)}
+@keyframes tlStars{from{opacity:.72}to{opacity:1}}
+#mapCanvas .map-svg,#mapCanvas .map-labels,#mapCanvas .map-3d{z-index:1}
+#mapCanvas .map-svg svg{transform:scale(.84);transform-origin:50% 50%}
+#mapCanvas .map-labels{transform:scale(.84);transform-origin:50% 50%}
+</style>
+<style>
+#mapSvg .dist{fill:rgba(255,240,214,0.03)!important;stroke:rgba(255,214,156,.35)!important}
+#mapSvg .dist.active,#mapSvg .dist.is-active,#mapSvg .dist[aria-current="true"]{fill:rgba(180,70,45,.28)!important;stroke:rgba(255,226,180,.9)!important}
+#mapSvg .dist:hover{fill:rgba(255,226,180,.10)!important}
+</style>
+<style>#mapCanvas svg text{display:none!important}#mapCanvas .map-labels{display:none!important}</style>
+<style>.flow-heads{opacity:0;transition:opacity .3s ease;pointer-events:none}</style>
+<style>#mapSvg path.dist,#mapCanvas svg path.dist{stroke:none!important;fill:transparent!important}</style>
+<style>
+/* 地块本体永远透明（含选中 / 悬停态）：2D 只保留 .flow-layer 这一层“走线”描边。
+   否则当前选中区县会被 .dist.active 提前填成暗红，走线一开始就不算“从空白爬”。 */
+#mapSvg .dist,#mapSvg .dist.alt,#mapSvg .dist.active,#mapSvg .dist.is-active,
+#mapSvg .dist[aria-current="true"],#mapSvg .dist:hover,#mapSvg .dist:focus-visible{
+  fill:transparent!important;stroke:none!important;filter:none!important;
+}
+</style>
 </head>
 <body>
 
@@ -1185,7 +1253,7 @@ width:100vw!important;height:calc(100dvh - 88px)!important;z-index:1!important;b
     <div class="side-foot">
       <span class="side-wordmark mnnu-wordmark" role="img" aria-label="闽南师范大学"></span>
       <span id="sideCount">知识库</span><br>
-      网页原型 v1.7.1<br>Build 20261207.7<br>
+      网页原型 v1.12.2<br>Build 20261207.27<br>
       <a href="https://www.ihchina.cn/project.html" target="_blank" rel="noopener noreferrer">数据来源：中国非物质文化遗产网等</a>
     </div>
   </aside>
@@ -1327,6 +1395,7 @@ width:100vw!important;height:calc(100dvh - 88px)!important;z-index:1!important;b
             <span class="map-kicker">漳州 · 11 个区县</span>
             <span class="map-legend"><i></i>点区县看详情</span>
             <span class="map-actions">
+              <button class="map-action" id="mapReplayBtn" type="button" title="从空白重新走一遍区县轮廓">重播</button>
               <button class="map-action" id="map3dBtn" type="button" aria-pressed="false">3D 地图</button>
             </span>
           </div>
@@ -1475,7 +1544,7 @@ window.__TLB="PCFkb2N0eXBlIGh0bWw+DQo8aHRtbCBsYW5nPSJ6aC1DTiI+DQo8aGVhZD4NCjxtZX
       <button class="btn-solid" id="resetChat" type="button">清空对话</button>
       <button class="btn-ghost" id="closeAbout2" type="button">知道了</button>
     </div>
-    <p class="fine">原型版本 v1.7.1（Build 20261207.7）</p>
+    <p class="fine">原型版本 v1.12.2（Build 20261207.27）</p>
   </div>
 </div>
 
@@ -8495,9 +8564,20 @@ window.__TLB="PCFkb2N0eXBlIGh0bWw+DQo8aHRtbCBsYW5nPSJ6aC1DTiI+DQo8aGVhZD4NCjxtZX
     });
     if (name === "chat") scrollBottom();
     if (name === "map") {
-      window.setTimeout(function () {
-        if (typeof enableMap3DAuto === "function") enableMap3DAuto();
+      /* 进入文化地图：从 t=0 放一遍轮廓走线。
+         首次进入沿用自动 3D 引导（走完 → 闪白 → 抬升）；之后只在 2D 下重播，不爆炸。 */
+      if (window.__tlMapTimer) { clearTimeout(window.__tlMapTimer); window.__tlMapTimer = 0; }
+      window.__tlMapTimer = window.setTimeout(function () {
+        if (!isMapViewActive()) return;
+        if (!map3d.tried) {
+          if (typeof enableMap3DAuto === "function") enableMap3DAuto();
+        } else if (!map3d.on) {
+          MapWalk.start(false);
+        }
       }, 220);
+    } else {
+      if (window.__tlMapTimer) { clearTimeout(window.__tlMapTimer); window.__tlMapTimer = 0; }
+      if (typeof MapWalk !== "undefined") MapWalk.stop();
     }
     if (name === "tulou") {
       if (typeof map3d === "object" && map3d && map3d.on) setMap3D(false);
@@ -8540,7 +8620,244 @@ window.__TLB="PCFkb2N0eXBlIGh0bWw+DQo8aHRtbCBsYW5nPSJ6aC1DTiI+DQo8aGVhZD4NCjxtZX
     if (kbClear) kbClear.classList.toggle("show", !!kbSearch.value.trim());
   }
 
-  function renderHeritage() {
+  /* ================= 文化地图 · 2D 轮廓“爬行”显影 =================
+     参考：三国杀「神鲁肃」技能动画的四帧递进 —— 只有几段短弧 → 线段变多 → 几乎连成整张图 → 全图过曝闪白。
+     不再用 CSS animation（实测即使重建节点也会“瞬间全亮”），改由 requestAnimationFrame 手动驱动：
+       · 统一全局时间轴 t（秒），逐帧只写 stroke-dashoffset，不重建 DOM（11 条 × 3 层 = 33 个节点）
+       · 每条复制路径都设了 pathLength=1，dashoffset 直接就是 0~1 的归一化长度
+       · 4 / 4 / 3 三批，批间隔 BATCH_GAP，同批错开 STAGGER，单条 DUR
+       · 全图走完（约 3.2s）才起暖白爆炸，爆炸峰值后才放行 3D 抬升
+       · 3D → 2D 时只从 t=0 重走一遍，不播放爆炸 */
+  var MapWalk = (function () {
+    var NS = "http://www.w3.org/2000/svg";
+    var BATCH_GAP = 0.95;    // 批间隔（秒）
+    var STAGGER   = 0.17;    // 同批内错开（秒）
+    var DUR       = 0.92;    // 单条走线时长（秒），落在建议的 0.9~1.2s
+    var FLASH_GAP = 0.05;    // 走完 → 爆炸的停顿
+    var FLASH_RISE = 0.30;   // 起亮 → 峰值
+    var FLASH_HOLD = 0.04;
+    var FLASH_FALL = 0.62;   // 峰值 → 完全回落
+    var PEAK_LAG = 0.05;     // 过了峰值才抬升 3D，确保抬升动作被白光完全盖住
+
+    var S = {
+      canvas: null, svg: null, layer: null, heads: null, flash: null,
+      items: [], raf: 0, running: false, t0: 0, t: 0,
+      drawEnd: 0, flashAt: 0, peakAt: 0, endAt: 0,
+      withFlash: false, peakFired: false, headsVisible: false,
+      onPeak: null, onDone: null
+    };
+
+    function batchOf(i) { return i < 4 ? 0 : (i < 8 ? 1 : 2); }
+    function delayOf(i) { var b = batchOf(i); return b * BATCH_GAP + (i - b * 4) * STAGGER; }
+
+    function node(name, attrs) {
+      var n = document.createElementNS(NS, name);
+      if (attrs) for (var k in attrs) n.setAttribute(k, attrs[k]);
+      return n;
+    }
+
+    function makeFlash(mc) {
+      var f = mc.querySelector(".flow-flash");
+      if (!f) { f = document.createElement("div"); f.className = "flow-flash"; mc.appendChild(f); }
+      return f;
+    }
+
+    function setFlash(op, sc) {
+      if (!S.flash) return;
+      S.flash.style.opacity = op.toFixed(3);
+      S.flash.style.transform = "scale(" + sc.toFixed(3) + ")";
+    }
+
+    /* 逐帧只做这一件事：把 1 → 0 的归一化进度写进三层描边 */
+    function setOffset(it, off) {
+      if (it.off === off) return;
+      it.off = off;
+      var v = off.toFixed(4);
+      it.glow.style.strokeDashoffset = v;
+      it.line.style.strokeDashoffset = v;
+      it.d2.style.strokeDashoffset = v;
+    }
+
+    /* 光点只出现在“正在爬”的线头上，线头走完即隐 */
+    function setHead(it, u) {
+      var on = u > 0 && u < 1 && it.len > 0;
+      if (on) {
+        var pt = it.src.getPointAtLength(u * it.len);
+        it.dot.setAttribute("cx", pt.x); it.dot.setAttribute("cy", pt.y);
+        it.halo.setAttribute("cx", pt.x); it.halo.setAttribute("cy", pt.y);
+      }
+      var key = on ? 1 : 0;
+      if (it.head === key) return;
+      it.head = key;
+      it.dot.style.opacity = on ? "1" : "0";
+      it.halo.style.opacity = on ? ".55" : "0";
+    }
+
+    function build() {
+      var mc = document.getElementById("mapCanvas");
+      var host = document.getElementById("mapSvg");
+      var svg = host && host.querySelector("svg");
+      if (!mc || !svg) return false;
+      var dists = svg.querySelectorAll("path.dist");
+      if (!dists.length) return false;
+
+      if (S.svg === svg && S.layer && S.layer.parentNode === svg && S.items.length === dists.length) {
+        S.canvas = mc;
+        if (!S.flash || !S.flash.parentNode) S.flash = makeFlash(mc);
+        return true;
+      }
+
+      stop();
+      var oldLayer = svg.querySelector(".flow-layer");
+      if (oldLayer) oldLayer.parentNode.removeChild(oldLayer);
+      var oldHeads = svg.querySelector(".flow-heads");
+      if (oldHeads) oldHeads.parentNode.removeChild(oldHeads);
+
+      var layer = node("g", { "class": "flow-layer" });
+      var heads = node("g", { "class": "flow-heads" });
+      var items = [];
+      for (var i = 0; i < dists.length; i++) {
+        var d = dists[i].getAttribute("d");
+        if (!d) continue;
+        var glow = node("path", { d: d, "class": "f-glow", pathLength: 1 });
+        var line = node("path", { d: d, "class": "f-line", pathLength: 1 });
+        var d2   = node("path", { d: d, "class": "f-line d2", pathLength: 1 });
+        layer.appendChild(glow); layer.appendChild(line); layer.appendChild(d2);
+
+        var halo = node("circle", { r: 13, cx: 0, cy: 0, fill: "#ffc978" });
+        var dot  = node("circle", { r: 4.5, cx: 0, cy: 0, fill: "#fffdf4" });
+        halo.style.opacity = "0"; halo.style.filter = "blur(2.5px)";
+        dot.style.opacity = "0";  dot.style.filter = "drop-shadow(0 0 4px rgba(255,214,150,.95))";
+        heads.appendChild(halo); heads.appendChild(dot);
+
+        var len = 0;
+        try { len = dists[i].getTotalLength(); } catch (e) { len = 0; }
+        items.push({
+          src: dists[i], len: len, glow: glow, line: line, d2: d2, halo: halo, dot: dot,
+          off: -1, head: -2, delay: delayOf(i), dur: DUR
+        });
+      }
+      svg.appendChild(layer);
+      svg.appendChild(heads);
+      S.svg = svg; S.layer = layer; S.heads = heads; S.items = items;
+      S.canvas = mc; S.flash = makeFlash(mc);
+      return items.length > 0;
+    }
+
+    function blank() {
+      for (var i = 0; i < S.items.length; i++) { setOffset(S.items[i], 1); setHead(S.items[i], -1); }
+      if (S.heads) S.heads.style.opacity = "0";
+      if (S.flash) setFlash(0, 0.35);
+      if (S.canvas) { S.canvas.classList.remove("flow-walk"); S.canvas.classList.remove("flow-live"); }
+    }
+
+    function paintFlash(t) {
+      if (!S.flash) return;
+      var x = t - S.flashAt;
+      if (x <= 0) { setFlash(0, 0.35); return; }
+      var op, sc;
+      if (x < FLASH_RISE) {
+        var a = x / FLASH_RISE, e = a * a * (3 - 2 * a);
+        op = 0.98 * e; sc = 0.42 + 1.50 * e;
+      } else if (x < FLASH_RISE + FLASH_HOLD) {
+        op = 0.98; sc = 1.92;
+      } else {
+        var b = Math.min(1, (x - FLASH_RISE - FLASH_HOLD) / FLASH_FALL);
+        op = 0.98 * Math.pow(1 - b, 1.7); sc = 1.92 + 0.55 * b;
+      }
+      setFlash(op, sc);
+    }
+
+    function tick(now) {
+      if (!S.running) return;
+      var t = (now - S.t0) / 1000;
+      if (!(t > 0)) t = 0;
+      S.t = t;
+      for (var i = 0; i < S.items.length; i++) {
+        var it = S.items[i];
+        var u = (t - it.delay) / it.dur;
+        if (u <= 0) { setOffset(it, 1); setHead(it, -1); continue; }
+        if (u >= 1) { setOffset(it, 0); setHead(it, 1); continue; }
+        setOffset(it, 1 - u);
+        setHead(it, u);
+      }
+      if (S.withFlash) paintFlash(t);
+      if (S.headsVisible && t >= S.drawEnd - 0.18) { S.headsVisible = false; if (S.heads) S.heads.style.opacity = "0"; }
+      if (!S.peakFired && S.withFlash && t >= S.peakAt) {
+        S.peakFired = true;
+        var cb = S.onPeak;
+        if (cb) { try { cb(); } catch (e) { console.warn("[地图走线] 峰值回调失败", e); } }
+      }
+      if (t >= S.endAt) { finish(); return; }
+      S.raf = requestAnimationFrame(tick);
+    }
+
+    function finish() {
+      S.running = false;
+      if (S.raf) { cancelAnimationFrame(S.raf); S.raf = 0; }
+      for (var i = 0; i < S.items.length; i++) { setOffset(S.items[i], 0); setHead(S.items[i], 1); }
+      if (S.heads) S.heads.style.opacity = "0";
+      if (S.canvas) { S.canvas.classList.remove("flow-walk"); S.canvas.classList.add("flow-live"); }
+      if (S.flash) setFlash(0, 2.15);
+      var cb = S.onDone; S.onDone = null;
+      if (cb) { try { cb(); } catch (e) { /* 忽略 */ } }
+    }
+
+    function start(withFlash, onPeak) {
+      if (!build()) return false;
+      if (S.raf) { cancelAnimationFrame(S.raf); S.raf = 0; }
+      blank();                                  // 先全部回到空白，重播不会闪出上一轮全亮的残影
+      for (var li = 0; li < S.items.length; li++) {
+        /* 首次 build 时地图视图可能还是 display:none，长度补算一次 */
+        if (!S.items[li].len) { try { S.items[li].len = S.items[li].src.getTotalLength(); } catch (e2) { S.items[li].len = 0; } }
+      }
+      if (S.canvas) S.canvas.classList.add("flow-walk");
+      if (S.heads) S.heads.style.opacity = "1";
+      var drawEnd = 0;
+      for (var i = 0; i < S.items.length; i++) drawEnd = Math.max(drawEnd, S.items[i].delay + S.items[i].dur);
+      S.withFlash = !!withFlash;
+      S.onPeak = onPeak || null;
+      S.drawEnd = drawEnd;
+      S.flashAt = drawEnd + FLASH_GAP;
+      S.peakAt = S.flashAt + FLASH_RISE + PEAK_LAG;
+      S.endAt = S.withFlash ? (S.flashAt + FLASH_RISE + FLASH_HOLD + FLASH_FALL) : drawEnd;
+      S.peakFired = false;
+      S.headsVisible = true;
+      S.running = true;
+      S.t = 0;
+      S.t0 = performance.now();
+      S.raf = requestAnimationFrame(tick);
+      return true;
+    }
+
+    function stop() {
+      S.running = false;
+      if (S.raf) { cancelAnimationFrame(S.raf); S.raf = 0; }
+      if (S.heads) S.heads.style.opacity = "0";
+      if (S.flash) setFlash(0, 0.35);
+      if (S.canvas) S.canvas.classList.remove("flow-walk");
+    }
+
+    return {
+      paint: function () { if (build()) blank(); },
+      start: start,
+      stop: stop,
+      blank: blank,
+      state: function () {
+        return {
+          running: S.running, t: S.t, drawEnd: S.drawEnd, withFlash: S.withFlash,
+          flashAt: S.flashAt, peakAt: S.peakAt, endAt: S.endAt, peakFired: S.peakFired,
+          total: S.items.length, flashOpacity: S.flash ? S.flash.style.opacity : ""
+        };
+      }
+    };
+  })();
+  window.MapWalk = MapWalk;
+
+function paintDistFlow(){ MapWalk.paint(); }
+function startCrawl(){ return MapWalk.start(false); }
+
+function renderHeritage() {
     var q = norm(kbSearch.value);
     var list = KB.filter(function (e) {
       var okCat = activeCat === "全部" || e.category === activeCat;
@@ -8779,6 +9096,7 @@ window.__TLB="PCFkb2N0eXBlIGh0bWw+DQo8aHRtbCBsYW5nPSJ6aC1DTiI+DQo8aGVhZD4NCjxtZX
     });
     svg += "</svg>";
     mapSvg.innerHTML = svg;
+  paintDistFlow();
     animateMapPaths();
   }
 
@@ -9076,7 +9394,7 @@ window.__TLB="PCFkb2N0eXBlIGh0bWw+DQo8aHRtbCBsYW5nPSJ6aC1DTiI+DQo8aGVhZD4NCjxtZX
   });
 var DISTRICTS3D = [{"id":"xiangcheng","name":"芗城区","short":"芗城","cx":2.38,"cz":-12.47,"h":0.9,"rings":[[[7.12,-12.71],[7.24,-13.24],[6.72,-14.28],[6.33,-14.41],[6.07,-14.88],[5.64,-15.01],[4.73,-14.61],[4.23,-14.8],[3.97,-15.22],[3.21,-15.31],[3.31,-17.76],[2.92,-18.06],[2.47,-18.04],[-0.24,-15.52],[-0.5,-15.73],[-0.95,-15.62],[-1.35,-15.93],[-2.79,-16.04],[-3.31,-15.61],[-3.38,-14.7],[-3.76,-13.94],[-1.99,-12.96],[-1.42,-12.85],[-0.98,-12.37],[-0.93,-12.2],[-1.18,-12.09],[-1.94,-12.15],[-2.18,-11.92],[-2.16,-11.57],[-1.94,-11.41],[-2.02,-10.74],[-1.61,-10.63],[-0.74,-11.3],[-0.1,-11.54],[0.89,-10.77],[1.2,-10.19],[1.41,-8.72],[2.24,-7.76],[3.69,-7.22],[3.42,-6.72],[3.64,-6.8],[3.74,-6.3],[3.94,-6.26],[4.11,-6.46],[4.29,-6.35],[4.79,-6.87],[5.08,-6.59],[5.27,-6.78],[6.22,-8.9],[5.98,-9.37],[5.74,-9.38],[5.72,-9.13],[5.1,-9.64],[5.36,-10.0],[5.38,-10.72],[5.83,-10.72],[6.1,-11.23],[6.46,-11.08],[6.59,-11.34],[7.06,-11.1],[7.67,-11.4],[7.6,-11.9],[7.22,-12.24]]]},{"id":"longwen","name":"龙文区","short":"龙文","cx":8.48,"cz":-9.18,"h":0.9,"rings":[[[5.08,-6.59],[5.4,-6.31],[6.65,-6.69],[7.77,-6.53],[8.63,-5.94],[9.22,-6.06],[9.84,-7.03],[11.05,-8.04],[11.09,-8.38],[10.77,-8.88],[12.43,-9.81],[12.51,-10.75],[11.88,-11.39],[11.51,-11.02],[11.04,-10.88],[10.85,-11.04],[9.77,-11.07],[9.71,-11.51],[9.13,-11.99],[8.33,-12.23],[8.0,-11.94],[7.53,-12.56],[7.51,-12.92],[7.12,-12.71],[7.22,-12.24],[7.6,-11.9],[7.67,-11.4],[7.06,-11.1],[6.59,-11.34],[6.46,-11.08],[6.1,-11.23],[5.83,-10.72],[5.38,-10.72],[5.36,-10.0],[5.1,-9.64],[5.72,-9.13],[5.74,-9.38],[5.98,-9.37],[6.22,-8.9],[5.54,-7.58],[5.51,-7.16]]]},{"id":"yunxiao","name":"云霄县","short":"云霄","cx":-11.36,"cz":21.99,"h":0.9,"rings":[[[-21.19,18.35],[-21.07,18.85],[-21.38,19.78],[-20.54,21.63],[-20.69,22.61],[-20.58,23.09],[-18.54,26.06],[-16.81,28.06],[-15.16,29.01],[-13.96,28.18],[-13.48,28.06],[-12.95,27.96],[-11.8,28.14],[-11.05,27.79],[-10.32,28.06],[-10.14,28.8],[-10.13,30.83],[-10.29,31.35],[-10.09,32.6],[-9.8,33.13],[-8.97,32.35],[-8.49,32.25],[-6.64,33.73],[-5.78,34.0],[-4.97,33.73],[-3.54,32.73],[-2.18,32.63],[-1.68,29.67],[-1.72,28.95],[-2.9,26.04],[-3.51,25.44],[-5.65,24.96],[-5.71,24.69],[-5.36,23.66],[-4.62,22.91],[-3.66,22.29],[-3.87,20.92],[-3.7,20.6],[-4.06,20.23],[-5.13,20.0],[-5.37,18.95],[-5.06,17.6],[-6.22,15.81],[-6.2,15.1],[-7.15,15.29],[-7.57,14.21],[-7.88,14.07],[-8.82,14.09],[-9.6,13.79],[-10.93,14.22],[-11.51,12.64],[-11.29,11.73],[-10.78,11.24],[-11.38,10.23],[-11.98,9.66],[-12.03,9.21],[-12.33,8.93],[-13.19,8.69],[-13.28,8.36],[-13.97,7.72],[-14.29,8.09],[-14.4,9.43],[-15.16,9.53],[-15.66,9.1],[-16.6,9.95],[-16.57,10.57],[-16.24,10.8],[-16.11,11.32],[-15.22,12.36],[-15.34,12.64],[-15.18,13.4],[-15.38,13.65],[-15.07,14.73],[-15.15,15.22],[-15.88,15.71],[-16.25,17.13],[-16.47,17.13],[-17.03,16.53],[-17.83,16.56],[-18.12,16.39],[-18.97,15.53],[-19.79,15.36],[-20.18,15.58],[-20.74,16.44],[-20.73,16.96],[-21.37,17.16],[-21.55,17.41],[-21.77,17.19],[-21.61,16.94],[-21.91,16.88],[-21.92,17.16],[-21.44,17.49]]]},{"id":"zhangpu","name":"漳浦县","short":"漳浦","cx":6.16,"cz":15.24,"h":0.9,"rings":[[[0.03,36.16],[1.1,36.75],[1.68,36.74],[1.99,36.55],[2.99,34.13],[3.58,33.12],[4.62,31.95],[4.68,31.52],[4.19,30.51],[4.53,28.5],[5.21,27.06],[6.16,26.46],[10.08,26.49],[11.01,25.85],[12.0,23.25],[14.01,21.2],[14.62,20.25],[14.87,20.09],[16.62,20.0],[17.16,19.71],[18.01,18.16],[17.88,16.23],[18.21,15.17],[19.79,13.44],[21.41,12.27],[21.63,11.98],[21.7,10.64],[22.61,9.51],[23.82,9.3],[23.57,8.62],[23.11,8.36],[23.39,7.57],[22.92,6.08],[23.23,5.36],[19.7,4.54],[19.55,4.38],[19.67,4.1],[19.29,4.13],[18.94,3.36],[18.44,3.84],[18.53,4.16],[18.13,4.42],[18.38,4.8],[18.07,5.71],[16.78,5.91],[16.47,5.6],[15.81,5.97],[14.68,5.73],[14.12,5.31],[13.63,3.53],[12.99,3.11],[13.08,2.91],[14.03,3.17],[13.87,2.92],[13.41,2.7],[11.52,2.46],[11.06,2.1],[9.96,1.75],[9.41,2.32],[8.83,2.05],[8.44,2.34],[8.15,1.32],[7.63,0.87],[7.19,1.09],[7.11,1.48],[7.8,2.61],[7.49,3.19],[7.03,3.32],[6.87,3.19],[6.31,1.55],[6.08,1.55],[5.97,1.0],[5.71,1.06],[5.59,1.62],[5.22,1.91],[5.31,2.27],[4.56,3.16],[4.59,3.53],[4.19,4.44],[3.74,4.93],[3.05,6.64],[2.71,6.58],[2.19,7.01],[1.48,6.92],[0.7,5.86],[0.96,5.3],[1.86,4.81],[1.94,4.54],[1.72,4.16],[1.35,3.86],[0.53,3.9],[0.01,3.7],[-0.85,3.15],[-1.62,2.33],[-2.81,2.32],[-2.48,3.21],[-3.22,4.09],[-3.65,4.15],[-4.17,4.6],[-4.82,5.51],[-6.38,5.2],[-6.44,6.62],[-6.08,7.15],[-6.33,7.35],[-7.24,7.09],[-7.54,7.53],[-6.87,8.8],[-6.17,11.55],[-6.35,13.16],[-6.07,14.76],[-6.3,15.5],[-5.06,17.6],[-5.37,18.95],[-5.13,20.0],[-4.06,20.23],[-3.7,20.6],[-3.87,20.92],[-3.66,22.29],[-4.62,22.91],[-5.36,23.66],[-5.71,24.69],[-5.65,24.96],[-3.51,25.44],[-2.9,26.04],[-1.72,28.95],[-1.68,29.67],[-2.18,32.63],[0.07,33.18],[0.53,33.71],[0.59,34.73]],[[7.19,32.85],[7.24,33.03],[7.49,33.02],[7.6,32.81],[7.91,32.98],[7.71,32.6],[7.02,32.49]],[[5.8,32.2],[5.75,32.39],[6.25,32.73],[6.12,32.23]],[[8.15,31.85],[7.79,31.85],[7.81,32.03],[8.17,32.12]],[[6.41,32.25],[6.61,32.42],[6.68,32.21],[6.49,32.1]],[[5.08,31.87],[5.26,32.12],[5.45,31.99],[5.17,31.17],[5.02,31.28]],[[9.54,30.63],[9.84,30.68],[10.0,30.46]]]},{"id":"zhaoan","name":"诏安县","short":"诏安","cx":-21.5,"cz":28.8,"h":0.9,"rings":[[[-29.05,11.24],[-29.5,11.45],[-29.8,11.92],[-30.36,12.02],[-31.09,12.94],[-31.7,13.38],[-32.12,14.94],[-31.96,16.76],[-31.51,17.42],[-30.82,17.35],[-31.0,18.27],[-31.45,18.54],[-30.68,19.24],[-30.72,20.03],[-30.44,20.24],[-29.94,19.95],[-29.35,20.39],[-29.67,20.87],[-29.78,21.77],[-29.31,22.59],[-29.43,23.6],[-29.77,24.37],[-30.7,24.73],[-30.48,25.06],[-30.5,25.82],[-29.79,26.14],[-29.71,26.67],[-29.44,26.85],[-29.66,27.22],[-29.59,27.51],[-30.44,27.6],[-30.34,27.98],[-29.77,28.29],[-29.36,28.29],[-29.21,27.98],[-28.68,27.94],[-27.83,28.31],[-27.32,29.22],[-27.1,30.26],[-27.52,30.68],[-27.49,31.24],[-26.69,32.03],[-26.31,33.34],[-26.04,33.62],[-25.97,35.52],[-25.66,37.17],[-25.1,37.46],[-24.73,37.35],[-23.96,38.58],[-22.66,38.76],[-22.19,39.81],[-21.78,39.52],[-21.06,39.39],[-20.46,40.14],[-19.74,40.44],[-18.96,40.45],[-18.8,40.72],[-18.78,44.45],[-14.85,44.21],[-13.86,43.93],[-13.48,43.73],[-12.96,42.73],[-13.48,38.37],[-12.94,36.71],[-9.8,33.13],[-10.09,32.6],[-10.29,31.35],[-10.13,30.83],[-10.15,28.38],[-10.32,28.06],[-11.05,27.79],[-11.8,28.14],[-12.95,27.96],[-13.96,28.18],[-15.16,29.01],[-16.81,28.06],[-18.54,26.06],[-20.58,23.09],[-20.69,22.61],[-20.54,21.63],[-21.38,19.78],[-21.07,18.85],[-21.19,18.35],[-22.05,18.12],[-22.6,17.07],[-22.64,16.6],[-23.19,16.15],[-23.14,15.8],[-23.6,15.9],[-24.63,14.93],[-26.81,13.63],[-27.71,12.14],[-28.24,12.0]]]},{"id":"changtai","name":"长泰区","short":"长泰","cx":11.81,"cz":-20.2,"h":0.9,"rings":[[[15.93,-12.08],[16.29,-12.5],[16.24,-13.26],[17.55,-13.33],[18.14,-14.42],[19.37,-15.33],[19.52,-16.26],[19.9,-16.53],[19.45,-18.52],[19.05,-18.77],[18.92,-19.12],[18.68,-20.46],[19.02,-21.56],[19.39,-21.73],[19.59,-22.42],[19.66,-23.63],[19.43,-24.31],[19.64,-24.41],[19.78,-25.88],[19.45,-26.1],[18.65,-26.07],[17.86,-27.15],[16.56,-27.72],[16.25,-28.11],[16.19,-28.59],[15.75,-28.88],[15.21,-27.57],[14.82,-27.92],[14.11,-27.68],[13.31,-28.1],[12.85,-27.94],[12.68,-27.72],[12.87,-27.28],[12.61,-27.02],[12.73,-26.81],[12.25,-26.37],[11.75,-26.51],[11.5,-27.21],[10.88,-26.59],[10.4,-26.42],[10.14,-26.69],[10.06,-27.52],[9.74,-27.38],[9.26,-27.8],[8.46,-28.07],[7.91,-27.98],[7.33,-27.53],[7.1,-27.01],[5.55,-26.26],[5.03,-26.59],[4.49,-26.56],[4.23,-26.91],[3.85,-26.86],[3.44,-27.3],[2.84,-27.29],[2.95,-26.04],[2.51,-25.76],[2.38,-25.33],[1.7,-24.89],[2.53,-24.28],[2.73,-23.51],[2.45,-22.65],[3.47,-20.93],[4.53,-19.73],[5.51,-19.71],[5.75,-18.81],[6.03,-18.55],[5.01,-18.06],[5.01,-17.5],[5.23,-17.31],[5.84,-17.64],[6.16,-17.52],[6.19,-15.93],[6.92,-16.61],[7.27,-16.28],[7.29,-15.95],[6.74,-15.56],[7.29,-14.65],[6.72,-14.28],[7.24,-13.24],[7.12,-12.71],[7.51,-12.92],[7.53,-12.56],[8.0,-11.94],[8.33,-12.23],[9.13,-11.99],[9.71,-11.51],[9.77,-11.07],[10.85,-11.04],[11.04,-10.88],[11.51,-11.02],[11.88,-11.39],[12.02,-11.11],[12.7,-10.73],[13.2,-10.79],[13.74,-11.35],[14.19,-10.78],[14.85,-11.24],[15.13,-11.89]]]},{"id":"dongshan","name":"东山县","short":"东山","cx":-7.77,"cz":38.34,"h":0.9,"rings":[[[-2.18,32.63],[-3.54,32.73],[-4.97,33.73],[-5.78,34.0],[-6.64,33.73],[-8.49,32.25],[-9.32,32.59],[-12.94,36.71],[-13.48,38.37],[-12.96,42.73],[-13.48,43.73],[-13.86,43.93],[-13.52,44.89],[-12.86,45.15],[-10.58,44.75],[-9.29,44.9],[-7.27,43.93],[-6.33,43.95],[-5.71,43.72],[-5.22,43.16],[-5.24,42.42],[-5.69,41.68],[-5.53,40.51],[-5.08,40.15],[-3.75,40.01],[-3.34,39.57],[-3.47,38.64],[-3.98,38.24],[-3.39,36.67],[-2.46,36.62],[-1.16,35.98],[0.03,36.16],[0.59,34.73],[0.53,33.71],[0.15,33.22]],[[-5.46,43.51],[-5.4,43.88],[-5.25,43.82]],[[-7.39,44.51],[-7.41,44.63],[-7.21,44.55],[-7.07,44.27]]]},{"id":"nanjing","name":"南靖县","short":"南靖","cx":-14.23,"cz":-16.06,"h":0.9,"rings":[[[-27.29,-11.35],[-26.9,-10.64],[-26.1,-10.17],[-24.84,-10.26],[-24.38,-9.62],[-24.04,-8.51],[-22.88,-7.78],[-21.68,-6.49],[-21.06,-5.06],[-20.29,-5.09],[-19.73,-5.75],[-19.37,-5.89],[-18.58,-5.47],[-18.16,-5.85],[-18.02,-6.47],[-17.42,-6.45],[-17.01,-7.05],[-16.54,-7.15],[-16.21,-7.49],[-15.94,-7.13],[-15.62,-7.02],[-15.14,-7.16],[-14.13,-6.71],[-13.78,-5.96],[-13.99,-5.57],[-13.56,-5.61],[-12.68,-5.28],[-12.27,-5.76],[-11.97,-5.71],[-11.47,-5.08],[-11.45,-4.68],[-10.39,-3.62],[-9.43,-4.21],[-8.86,-3.62],[-8.51,-3.54],[-8.11,-3.76],[-6.96,-4.99],[-6.87,-5.8],[-6.05,-5.8],[-5.73,-5.97],[-5.04,-7.04],[-4.15,-7.77],[-3.4,-7.78],[-2.87,-7.07],[-2.35,-6.99],[-1.9,-6.63],[-1.78,-6.42],[-1.95,-6.11],[-1.6,-6.05],[-1.35,-5.68],[-0.16,-5.26],[0.45,-5.46],[1.57,-7.35],[2.24,-7.76],[1.41,-8.72],[1.2,-10.19],[0.89,-10.77],[-0.1,-11.54],[-0.74,-11.3],[-1.61,-10.63],[-2.02,-10.74],[-1.94,-11.41],[-2.16,-11.57],[-2.18,-11.92],[-1.94,-12.15],[-1.18,-12.09],[-0.93,-12.2],[-0.98,-12.37],[-1.42,-12.85],[-1.99,-12.96],[-3.75,-13.87],[-3.64,-14.43],[-3.38,-14.7],[-3.31,-15.61],[-2.79,-16.04],[-3.08,-16.6],[-2.94,-17.44],[-2.6,-17.86],[-2.28,-17.94],[-2.42,-18.97],[-2.61,-19.22],[-2.96,-19.28],[-3.21,-19.84],[-4.25,-19.47],[-5.81,-19.83],[-5.97,-20.93],[-6.39,-21.72],[-7.63,-22.0],[-8.07,-22.31],[-8.64,-21.88],[-8.59,-22.45],[-8.74,-22.58],[-8.45,-23.2],[-8.77,-24.7],[-10.42,-25.87],[-10.84,-27.1],[-11.52,-26.76],[-12.53,-27.41],[-12.58,-27.98],[-12.87,-28.25],[-12.95,-28.76],[-12.66,-29.19],[-11.89,-29.38],[-12.08,-30.18],[-12.33,-30.52],[-13.24,-30.82],[-13.96,-30.66],[-14.39,-30.91],[-13.59,-31.45],[-12.95,-32.15],[-12.87,-32.56],[-12.39,-32.93],[-13.07,-32.87],[-13.37,-33.28],[-13.98,-33.06],[-14.09,-33.28],[-13.73,-33.75],[-14.09,-34.09],[-14.43,-33.94],[-15.02,-33.19],[-16.7,-32.38],[-16.69,-32.11],[-16.13,-32.09],[-16.04,-31.91],[-16.11,-31.47],[-16.32,-31.39],[-16.57,-30.81],[-16.55,-30.4],[-17.07,-29.62],[-17.44,-29.58],[-17.91,-30.27],[-19.21,-30.54],[-19.0,-29.33],[-18.59,-29.16],[-18.41,-28.61],[-18.53,-28.3],[-19.81,-27.24],[-19.96,-25.05],[-20.71,-24.35],[-21.22,-23.09],[-21.55,-22.78],[-23.31,-23.04],[-24.4,-22.58],[-24.75,-22.65],[-24.96,-23.36],[-24.83,-24.04],[-24.97,-24.83],[-25.24,-25.0],[-25.6,-24.92],[-25.75,-24.65],[-25.83,-23.26],[-26.69,-22.8],[-27.26,-22.17],[-27.24,-20.31],[-27.51,-18.63],[-27.11,-18.12],[-27.09,-17.79],[-26.47,-17.62],[-26.44,-17.21],[-26.77,-16.57],[-26.09,-15.55],[-26.26,-14.47],[-26.56,-14.06],[-27.61,-14.14],[-27.69,-13.49],[-27.18,-12.74]]]},{"id":"pinghe","name":"平和县","short":"平和","cx":-18.75,"cz":2.92,"h":0.9,"rings":[[[-27.29,-11.35],[-27.58,-10.2],[-28.13,-9.56],[-28.6,-9.36],[-29.72,-9.62],[-31.06,-9.6],[-31.82,-9.0],[-31.66,-8.33],[-31.83,-7.9],[-31.97,-7.87],[-32.34,-8.59],[-32.79,-8.28],[-32.87,-7.99],[-32.58,-6.59],[-31.65,-4.76],[-31.24,-3.38],[-31.7,-1.08],[-32.18,-0.59],[-33.28,-0.54],[-33.18,-0.11],[-33.66,0.89],[-33.03,1.57],[-32.98,2.26],[-32.47,2.71],[-32.82,3.36],[-32.73,4.54],[-32.54,4.78],[-31.72,4.66],[-31.54,4.92],[-31.68,6.62],[-31.49,7.19],[-31.74,8.3],[-30.64,8.43],[-29.88,9.47],[-29.62,9.37],[-28.68,10.1],[-28.51,10.52],[-29.05,11.24],[-28.83,11.53],[-28.24,12.0],[-27.71,12.14],[-26.81,13.63],[-24.63,14.93],[-23.6,15.9],[-23.14,15.8],[-23.19,16.15],[-22.64,16.6],[-22.6,17.07],[-22.05,18.12],[-21.37,18.42],[-21.19,18.35],[-21.26,17.89],[-21.44,17.49],[-21.92,17.16],[-21.91,16.88],[-21.61,16.94],[-21.77,17.19],[-21.55,17.41],[-21.37,17.16],[-20.73,16.96],[-20.74,16.44],[-20.18,15.58],[-19.79,15.36],[-18.97,15.53],[-17.83,16.56],[-17.03,16.53],[-16.47,17.13],[-16.1,16.92],[-15.88,15.71],[-15.15,15.22],[-15.07,14.73],[-15.38,13.65],[-15.16,13.02],[-15.28,12.23],[-16.11,11.32],[-16.24,10.8],[-16.57,10.57],[-16.6,9.95],[-15.66,9.1],[-15.16,9.53],[-14.4,9.43],[-14.29,8.09],[-13.97,7.72],[-13.28,8.36],[-13.19,8.69],[-12.76,8.69],[-12.03,9.21],[-11.98,9.66],[-10.81,11.15],[-11.29,11.73],[-11.51,12.64],[-10.93,14.22],[-9.6,13.79],[-8.82,14.09],[-7.88,14.07],[-7.57,14.21],[-7.15,15.29],[-6.2,15.1],[-6.07,14.76],[-6.35,12.87],[-6.17,11.55],[-6.87,8.8],[-7.54,7.53],[-7.24,7.09],[-6.33,7.35],[-6.08,7.15],[-6.44,6.62],[-6.38,5.2],[-4.82,5.51],[-4.17,4.6],[-3.65,4.15],[-3.22,4.09],[-2.48,3.21],[-3.04,1.65],[-2.83,-1.15],[-3.09,-1.99],[-2.35,-2.16],[-2.26,-2.55],[-3.03,-3.01],[-2.93,-3.19],[-3.1,-3.44],[-2.85,-3.72],[-3.2,-3.82],[-3.44,-4.28],[-3.14,-4.77],[-3.33,-6.2],[-2.87,-7.07],[-2.97,-7.27],[-3.65,-7.87],[-4.38,-7.68],[-5.3,-6.73],[-5.73,-5.97],[-6.05,-5.8],[-6.87,-5.8],[-6.96,-4.99],[-7.78,-4.0],[-8.51,-3.54],[-8.99,-3.71],[-9.3,-4.21],[-10.39,-3.62],[-11.45,-4.68],[-11.47,-5.08],[-11.97,-5.71],[-12.27,-5.76],[-12.68,-5.28],[-13.56,-5.61],[-13.99,-5.57],[-13.78,-5.96],[-14.13,-6.71],[-15.14,-7.16],[-15.62,-7.02],[-15.94,-7.13],[-16.21,-7.49],[-16.54,-7.15],[-17.01,-7.05],[-17.42,-6.45],[-18.02,-6.47],[-18.16,-5.85],[-18.58,-5.47],[-19.37,-5.89],[-19.73,-5.75],[-20.03,-5.22],[-20.61,-4.98],[-21.06,-5.06],[-21.68,-6.49],[-22.88,-7.78],[-24.04,-8.51],[-24.38,-9.62],[-24.84,-10.26],[-26.1,-10.17],[-26.9,-10.64]]]},{"id":"huaan","name":"华安县","short":"华安","cx":-1.66,"cz":-29.87,"h":0.9,"rings":[[[-12.39,-32.93],[-12.87,-32.56],[-12.95,-32.15],[-13.59,-31.45],[-14.39,-30.91],[-13.96,-30.66],[-13.24,-30.82],[-12.33,-30.52],[-12.08,-30.18],[-11.89,-29.38],[-12.66,-29.19],[-12.95,-28.76],[-12.87,-28.25],[-12.58,-27.98],[-12.53,-27.41],[-11.52,-26.76],[-10.84,-27.1],[-10.42,-25.87],[-8.77,-24.7],[-8.45,-23.2],[-8.74,-22.58],[-8.59,-22.45],[-8.64,-21.88],[-8.07,-22.31],[-7.63,-22.0],[-6.39,-21.72],[-5.97,-20.93],[-5.81,-19.83],[-4.25,-19.47],[-3.21,-19.84],[-2.96,-19.28],[-2.61,-19.22],[-2.32,-18.73],[-2.42,-18.32],[-2.28,-17.94],[-2.6,-17.86],[-3.02,-17.19],[-3.08,-16.6],[-2.79,-16.04],[-1.35,-15.93],[-0.95,-15.62],[-0.5,-15.73],[-0.24,-15.52],[2.47,-18.04],[2.92,-18.06],[3.31,-17.76],[3.21,-15.31],[3.97,-15.22],[4.23,-14.8],[4.73,-14.61],[5.64,-15.01],[6.07,-14.88],[6.54,-14.29],[7.26,-14.57],[6.74,-15.56],[7.29,-15.95],[7.07,-16.63],[6.24,-15.9],[6.16,-17.52],[5.84,-17.64],[5.23,-17.31],[5.01,-17.5],[5.01,-18.06],[6.03,-18.55],[5.75,-18.81],[5.51,-19.71],[4.53,-19.73],[3.47,-20.93],[2.45,-22.65],[2.73,-23.51],[2.53,-24.28],[1.7,-24.89],[2.38,-25.33],[2.51,-25.76],[2.95,-26.04],[2.98,-26.79],[2.71,-27.66],[2.44,-27.86],[2.32,-28.74],[2.41,-29.08],[3.18,-29.82],[3.23,-30.42],[1.96,-30.78],[1.82,-31.75],[2.52,-32.66],[4.35,-33.59],[4.33,-34.45],[5.15,-34.61],[5.99,-33.99],[6.36,-34.18],[6.6,-34.81],[7.39,-34.81],[7.62,-35.6],[8.58,-36.23],[8.54,-36.66],[7.93,-37.01],[8.19,-37.42],[7.83,-38.79],[7.56,-38.86],[6.99,-38.35],[6.56,-38.94],[5.97,-39.1],[5.3,-39.7],[5.19,-41.45],[4.26,-41.98],[3.44,-42.01],[3.29,-42.38],[2.94,-42.22],[2.59,-42.91],[2.69,-43.46],[1.81,-43.65],[1.44,-44.03],[0.71,-44.23],[0.34,-44.62],[0.26,-45.0],[-0.43,-44.96],[-0.61,-45.29],[-0.47,-45.98],[-0.63,-46.25],[-1.12,-46.21],[-0.99,-45.18],[-1.65,-45.67],[-2.13,-44.55],[-2.61,-44.27],[-3.53,-44.19],[-3.63,-43.69],[-4.18,-43.68],[-4.22,-42.01],[-4.47,-41.4],[-3.25,-40.61],[-2.86,-39.58],[-3.11,-37.27],[-3.88,-35.54],[-3.63,-33.04],[-3.75,-32.53],[-4.22,-32.32],[-6.13,-32.41],[-7.31,-33.49],[-8.72,-33.55],[-9.22,-33.77],[-10.12,-33.08],[-11.35,-33.45]]]},{"id":"longhai","name":"龙海区","short":"龙海","cx":12.62,"cz":-1.1,"h":0.9,"rings":[[[15.93,-12.08],[15.13,-11.89],[14.85,-11.24],[14.19,-10.78],[13.74,-11.35],[13.2,-10.79],[12.51,-10.75],[12.43,-9.81],[10.77,-8.88],[11.09,-8.38],[11.05,-8.04],[9.84,-7.03],[9.22,-6.06],[8.87,-5.91],[8.39,-6.03],[7.77,-6.53],[6.65,-6.69],[5.4,-6.31],[4.79,-6.87],[4.29,-6.35],[4.11,-6.46],[3.74,-6.3],[3.64,-6.8],[3.42,-6.72],[3.69,-7.22],[2.24,-7.76],[1.57,-7.35],[0.45,-5.46],[-0.16,-5.26],[-1.35,-5.68],[-1.6,-6.05],[-1.95,-6.11],[-1.78,-6.42],[-1.9,-6.63],[-2.35,-6.99],[-2.87,-7.07],[-3.3,-6.43],[-3.14,-4.77],[-3.44,-4.28],[-3.2,-3.82],[-2.85,-3.72],[-3.1,-3.44],[-2.93,-3.19],[-3.03,-3.01],[-2.26,-2.55],[-2.35,-2.16],[-3.09,-1.99],[-2.83,-1.15],[-3.01,-0.36],[-3.02,1.78],[-2.81,2.32],[-1.62,2.33],[-0.85,3.15],[0.01,3.7],[0.53,3.9],[1.35,3.86],[1.72,4.16],[1.94,4.54],[1.86,4.81],[0.96,5.3],[0.7,5.86],[1.48,6.92],[2.19,7.01],[2.71,6.58],[3.05,6.64],[3.74,4.93],[4.19,4.44],[4.59,3.53],[4.56,3.16],[5.31,2.27],[5.22,1.91],[5.59,1.62],[5.86,0.96],[6.08,1.55],[6.31,1.55],[6.42,1.78],[6.87,3.19],[7.03,3.32],[7.49,3.19],[7.8,2.61],[7.11,1.48],[7.39,0.87],[7.96,1.04],[8.44,2.34],[8.83,2.05],[9.41,2.32],[9.96,1.75],[11.06,2.1],[11.52,2.46],[13.41,2.7],[13.87,2.92],[14.03,3.17],[13.08,2.91],[12.99,3.11],[13.63,3.53],[14.12,5.31],[14.68,5.73],[15.81,5.97],[16.47,5.6],[16.78,5.91],[18.07,5.71],[18.38,4.8],[18.13,4.42],[18.53,4.16],[18.44,3.84],[18.94,3.36],[19.29,4.13],[19.67,4.1],[19.55,4.38],[19.7,4.54],[23.23,5.36],[22.92,6.08],[23.39,7.57],[23.11,8.36],[23.57,8.62],[23.82,9.3],[24.31,9.02],[25.06,8.09],[27.62,7.66],[27.83,7.39],[27.94,6.48],[28.82,6.52],[29.3,6.29],[29.52,5.86],[29.52,5.08],[28.86,4.21],[28.84,3.25],[28.0,2.85],[27.98,2.04],[27.74,1.79],[27.63,1.11],[27.25,0.74],[25.71,0.77],[25.42,0.52],[25.9,-0.34],[26.04,-2.12],[23.65,-2.7],[21.91,-2.65],[21.26,-2.9],[20.89,-3.47],[20.22,-3.65],[19.47,-4.89],[19.75,-6.05],[19.56,-7.2],[18.85,-7.8],[18.5,-7.87],[18.19,-8.59],[17.9,-8.83],[17.23,-8.97],[17.28,-9.69],[17.05,-10.17],[17.31,-10.9]],[[29.2,2.86],[29.45,2.64],[29.27,2.43],[29.47,2.17],[28.96,1.71],[29.0,2.56]],[[28.28,2.38],[28.5,2.53],[28.47,2.3],[28.25,2.23]],[[23.0,10.2],[23.15,10.09],[22.95,10.02]]]}];
 /* ================= 3D：地图 ================= */
-var map3d = {
+var map3d = { flows: [],
   ready: false, tried: false, on: false, renderer: null, scene: null,
   camera: null, controls: null, groups: [], labels: [], active: "xiangcheng",
   hovered: null, raf: 0, goal: null, pointerDown: null
@@ -9094,8 +9412,8 @@ function make3DLabel(text, id) {
   c.width = 256; c.height = 88;
   var ctx = c.getContext("2d");
   ctx.clearRect(0, 0, c.width, c.height);
-  ctx.fillStyle = "rgba(255,250,240,.94)";
-  ctx.strokeStyle = "#d9c6a8";
+  ctx.fillStyle = "rgba(24,16,10,.80)";
+  ctx.strokeStyle = "rgba(255,214,156,.62)";
   ctx.lineWidth = 3;
   var r = 34;
   ctx.beginPath();
@@ -9107,7 +9425,7 @@ function make3DLabel(text, id) {
   ctx.quadraticCurveTo(8, c.height - 8, 8, c.height - r);
   ctx.lineTo(8, r); ctx.quadraticCurveTo(8, 8, r, 8);
   ctx.closePath(); ctx.fill(); ctx.stroke();
-  ctx.fillStyle = "#5b4a3b";
+  ctx.fillStyle = "#ffe9c9";
   ctx.font = 'bold 38px "Songti SC","STSong","SimSun",serif';
   ctx.textAlign = "center"; ctx.textBaseline = "middle";
   ctx.fillText(text, c.width / 2, c.height / 2 + 2);
@@ -9115,9 +9433,76 @@ function make3DLabel(text, id) {
   tex.encoding = THREE.LinearEncoding;
   var mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false, depthWrite: false });
   var sp = new THREE.Sprite(mat);
-  sp.scale.set(7.4, 2.55, 1);
+  sp.scale.set(8.6, 2.95, 1);
   sp.userData.id = id;
   return sp;
+}
+
+/* WebGL 的 LineBasicMaterial 线宽恒为 1px，所以 3D 描边改用“有宽度的顶面条带”：
+   一条核心亮带 + 一条更宽的柔光带（横向 alpha 渐变的贴图），才能得到接近 2D 的发光描边。 */
+var _mapOutlineGlowTex = null;
+function mapOutlineGlowTexture() {
+  if (_mapOutlineGlowTex) return _mapOutlineGlowTex;
+  var c = document.createElement("canvas");
+  c.width = 64; c.height = 4;
+  var ctx = c.getContext("2d");
+  var g = ctx.createLinearGradient(0, 0, 64, 0);
+  g.addColorStop(0, "rgba(255,176,96,0)");
+  g.addColorStop(0.5, "rgba(255,196,124,1)");
+  g.addColorStop(1, "rgba(255,176,96,0)");
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 64, 4);
+  var tex = new THREE.CanvasTexture(c);
+  tex.wrapS = THREE.ClampToEdgeWrapping;
+  tex.wrapT = THREE.ClampToEdgeWrapping;
+  tex.minFilter = THREE.LinearFilter;
+  tex.magFilter = THREE.LinearFilter;
+  _mapOutlineGlowTex = tex;
+  return tex;
+}
+
+function buildOutlineRibbon(ring, topY, width, mat) {
+  var pts = [], i, j;
+  for (i = 0; i < ring.length; i++) {
+    var v = new THREE.Vector2(ring[i][0], ring[i][1]);
+    if (pts.length) {
+      var last = pts[pts.length - 1];
+      if (Math.abs(last.x - v.x) < 1e-4 && Math.abs(last.y - v.y) < 1e-4) continue;
+    }
+    pts.push(v);
+  }
+  if (pts.length > 2) {
+    var a = pts[0], b = pts[pts.length - 1];
+    if (Math.abs(a.x - b.x) < 1e-4 && Math.abs(a.y - b.y) < 1e-4) pts.pop();
+  }
+  var n = pts.length;
+  if (n < 3) return null;
+  var hw = width / 2, pos = [], uv = [], idx = [];
+  for (j = 0; j < n; j++) {
+    var p0 = pts[(j - 1 + n) % n], p1 = pts[j], p2 = pts[(j + 1) % n];
+    var ex0 = p1.x - p0.x, ey0 = p1.y - p0.y;
+    var ex1 = p2.x - p1.x, ey1 = p2.y - p1.y;
+    var l0 = Math.sqrt(ex0 * ex0 + ey0 * ey0) || 1;
+    var l1 = Math.sqrt(ex1 * ex1 + ey1 * ey1) || 1;
+    var nx0 = -ey0 / l0, ny0 = ex0 / l0;
+    var nx1 = -ey1 / l1, ny1 = ex1 / l1;
+    var nx = nx0 + nx1, ny = ny0 + ny1;
+    var nl = Math.sqrt(nx * nx + ny * ny) || 1;
+    nx /= nl; ny /= nl;
+    var mit = hw / Math.max(0.62, Math.abs(nx * nx0 + ny * ny0));
+    pos.push(p1.x + nx * mit, topY, p1.y + ny * mit);
+    pos.push(p1.x - nx * mit, topY, p1.y - ny * mit);
+    uv.push(0, 0.5, 1, 0.5);
+  }
+  for (j = 0; j < n; j++) {
+    var i0 = j * 2, i1 = j * 2 + 1, k0 = ((j + 1) % n) * 2, k1 = ((j + 1) % n) * 2 + 1;
+    idx.push(i0, i1, k0, i1, k1, k0);
+  }
+  var geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
+  geo.setIndex(idx);
+  return new THREE.Mesh(geo, mat);
 }
 
 function ensureMap3D() {
@@ -9133,26 +9518,27 @@ function ensureMap3D() {
     renderer.outputEncoding = THREE.LinearEncoding;
     renderer.toneMapping = THREE.NoToneMapping;
     renderer.toneMappingExposure = 1.0;
-    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.enabled = false;      // 暗底不需要投影，省一遍 shadow pass
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     host.innerHTML = "";
     host.appendChild(renderer.domElement);
 
     var scene = new THREE.Scene();
-    var camera = new THREE.PerspectiveCamera(42, 1, 0.1, 500);
-    camera.position.set(38, 30, 84);
+    /* 与 2D 地图同一套视觉：暗底 + 暖白描边。初始机位由 frameMap3D() 按包围盒重新取景 */
+    var camera = new THREE.PerspectiveCamera(42, 1, 1, 700);
+    camera.position.set(0, 118, 88);
 
     var controls = new THREE.OrbitControls(camera, renderer.domElement);
-    controls.target.set(0, 0.5, 0);
+    controls.target.set(0, 1.2, 0);
     controls.enableDamping = true;
     controls.dampingFactor = 0.08;
     controls.enablePan = false;
     controls.minDistance = 30;
-    controls.maxDistance = 130;
+    controls.maxDistance = 260;
     controls.maxPolarAngle = Math.PI * 0.47;
 
-    scene.add(new THREE.HemisphereLight(0xffffff, 0xcbb396, 0.4));
-    var dir = new THREE.DirectionalLight(0xfff6e8, 0.8);
+    scene.add(new THREE.HemisphereLight(0xfff1dc, 0x3a2415, 0.5));
+    var dir = new THREE.DirectionalLight(0xfff6e8, 0.9);
     dir.position.set(26, 44, 18);
     dir.castShadow = true;
     dir.shadow.mapSize.set(1024, 1024);
@@ -9160,7 +9546,12 @@ function ensureMap3D() {
     dir.shadow.camera.top = 60; dir.shadow.camera.bottom = -60;
     dir.shadow.camera.near = 1; dir.shadow.camera.far = 180;
     scene.add(dir);
+    /* 从镜位方向补一盏暖边光，暗底上地块侧面才有体积感 */
+    var rim = new THREE.DirectionalLight(0xffb877, 0.55);
+    rim.position.set(-12, 10, 46);
+    scene.add(rim);
 
+    /* 暗底上不放阴影板：半透明阴影面会在星空里留下一块方形暗块 */
     var shadowPlane = new THREE.Mesh(
       new THREE.PlaneGeometry(96, 126),
       new THREE.ShadowMaterial({ color: 0x5b3a22, opacity: 0.18 })
@@ -9168,14 +9559,17 @@ function ensureMap3D() {
     shadowPlane.rotation.x = -Math.PI / 2;
     shadowPlane.position.y = -0.03;
     shadowPlane.receiveShadow = true;
+    shadowPlane.visible = false;
     scene.add(shadowPlane);
 
-    var topBase = new THREE.MeshStandardMaterial({ color: 0xf0e2cf, roughness: 0.88, metalness: 0 });
-    var sideBase = new THREE.MeshStandardMaterial({ color: 0xa9784e, roughness: 0.92, metalness: 0 });
-    var edgeMat = new THREE.LineBasicMaterial({ color: 0x9c632c, transparent: true, opacity: 0.72 });
+    var topBase = new THREE.MeshStandardMaterial({ color: 0x4a1712, roughness: 0.9, metalness: 0, emissive: 0x1a0705 });
+    var sideBase = new THREE.MeshStandardMaterial({ color: 0x5a1c13, roughness: 0.95, metalness: 0 });
+    var bandMat = new THREE.MeshBasicMaterial({ color: 0xffe2b4, transparent: true, opacity: 0.96, depthWrite: false, side: THREE.DoubleSide });
+    var haloMat = new THREE.MeshBasicMaterial({ map: mapOutlineGlowTexture(), color: 0xffb861, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
 
     DISTRICTS3D.forEach(function (d) {
       var top = topBase.clone(), side = sideBase.clone();
+      var plateH = d.h * 3.2;                 // 板块厚度：太薄在 54° 俯视下看不出 3D
       d.rings.forEach(function (ring) {
         if (ring.length < 3) return;
         var shape = new THREE.Shape();
@@ -9185,7 +9579,7 @@ function ensureMap3D() {
         });
         shape.closePath();
         var geo = new THREE.ExtrudeGeometry(shape, {
-          depth: d.h * 2.4, steps: 1, bevelEnabled: true,
+          depth: plateH, steps: 1, bevelEnabled: true,
           bevelSize: 0.08, bevelThickness: 0.08, bevelSegments: 2
         });
         geo.rotateX(-Math.PI / 2);
@@ -9195,22 +9589,65 @@ function ensureMap3D() {
         mesh.userData.districtId = d.id;
         scene.add(mesh);
         map3d.groups.push(mesh);
-        mesh.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo, 26), edgeMat));
+        /* 3D 描边：只描顶面轮廓（不描侧棱），暖白亮带 + 外侧柔光带 + 沿线流光，
+           和 2D 的 .flow-layer 是同一套颜色语言 */
+        var topY = plateH + 0.13;
+        var ringPts = ring.map(function (pt) { return new THREE.Vector3(pt[0], topY + 0.04, pt[1]); });
+        /* 小岛/碎块按自身尺寸收窄描边，避免大宽度在尖角处炸出光刺 */
+        var rx0 = 1e9, rx1 = -1e9, rz0 = 1e9, rz1 = -1e9;
+        ring.forEach(function (pt) {
+          if (pt[0] < rx0) rx0 = pt[0];
+          if (pt[0] > rx1) rx1 = pt[0];
+          if (pt[1] < rz0) rz0 = pt[1];
+          if (pt[1] > rz1) rz1 = pt[1];
+        });
+        var rw = Math.min(rx1 - rx0, rz1 - rz0);
+        var bw = Math.min(0.38, Math.max(0.12, rw * 0.24));
+        var band = buildOutlineRibbon(ring, topY, bw, bandMat);
+        if (band) { band.renderOrder = 3; mesh.add(band); }
+        var halo = buildOutlineRibbon(ring, topY - 0.02, bw * 3.4, haloMat);
+        if (halo) { halo.renderOrder = 2; mesh.add(halo); }
+        (function () {
+          var fm = new THREE.ShaderMaterial({
+            uniforms: { uTime: { value: 0 }, uColor: { value: new THREE.Color(0xffe6c0) } },
+            vertexShader: "attribute float lineDistance; varying float vD; void main(){ vD=lineDistance; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }",
+            fragmentShader: "uniform float uTime; uniform vec3 uColor; varying float vD; void main(){ float f=fract(vD*0.55 - uTime*0.32); float a=smoothstep(0.0,0.08,f)*smoothstep(0.40,0.18,f); gl_FragColor=vec4(uColor, 0.08+0.55*a); }",
+            transparent: true, depthWrite: false
+          });
+          var fl = new THREE.Line(new THREE.BufferGeometry().setFromPoints(ringPts.concat([ringPts[0]])), fm);
+          fl.computeLineDistances();
+          mesh.add(fl);
+          map3d.flows.push(fm);
+        })();
       });
       var label = make3DLabel(d.short, d.id);
-      label.position.set(d.cx, d.h * 2.4 + 2.2, d.cz);
+      label.position.set(d.cx, plateH + 2.2, d.cz);
       scene.add(label);
       map3d.labels.push(label);
       var marker = new THREE.Group();
-      var bodyMat = new THREE.MeshStandardMaterial({ color: 0xa63a2b, roughness: 0.7 });
-      var roofMat = new THREE.MeshStandardMaterial({ color: 0xb8894a, roughness: 0.55, metalness: 0.1 });
+      var bodyMat = new THREE.MeshStandardMaterial({ color: 0xe8b46a, roughness: 0.7 });
+      var roofMat = new THREE.MeshStandardMaterial({ color: 0x7a3a1d, roughness: 0.55, metalness: 0.1 });
       var body = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.52, 0.42), bodyMat);
       body.position.y = 0.26; body.castShadow = true; marker.add(body);
       var cap = new THREE.Mesh(new THREE.ConeGeometry(0.38, 0.34, 4), roofMat);
       cap.position.y = 0.69; cap.rotation.y = Math.PI / 4; cap.castShadow = true; marker.add(cap);
-      marker.position.set(d.cx, d.h * 2.4, d.cz);
+      marker.position.set(d.cx, plateH, d.cz);
       scene.add(marker);
     });
+
+    /* 2D → 3D 对应：记下整图包围盒，抬升时按它取景（整图居中、北朝上、不裁切） */
+    var bx0 = 1e9, bx1 = -1e9, bz0 = 1e9, bz1 = -1e9;
+    DISTRICTS3D.forEach(function (d) {
+      d.rings.forEach(function (ring) {
+        ring.forEach(function (pt) {
+          if (pt[0] < bx0) bx0 = pt[0];
+          if (pt[0] > bx1) bx1 = pt[0];
+          if (pt[1] < bz0) bz0 = pt[1];
+          if (pt[1] > bz1) bz1 = pt[1];
+        });
+      });
+    });
+    map3d.bounds = { x0: bx0, x1: bx1, z0: bz0, z1: bz1, cx: (bx0 + bx1) / 2, cz: (bz0 + bz1) / 2 };
 
     map3d.renderer = renderer;
     map3d.scene = scene;
@@ -9267,12 +9704,14 @@ function paint3D() {
     var id = mesh.userData.districtId;
     var active = id === map3d.active;
     var hover = id === map3d.hovered;
-    mesh.material[0].color.setHex(active ? 0x8d2f23 : (hover ? 0xf6e3d7 : 0xf0e2cf));
-    mesh.material[1].color.setHex(active ? 0xa63a2b : (hover ? 0xefdcc4 : 0xa9784e));
+    /* 暗底 + 暖白描边：选中/悬停只提亮地块本身，不抢描边 */
+    /* 朱砂地块 + 暖金描边：比暖褐背景亮一档、红一档；选中/悬停只提亮地块本身，不抢描边 */
+    mesh.material[0].color.setHex(active ? 0xb04a30 : (hover ? 0x6a241a : 0x4a1712));
+    mesh.material[1].color.setHex(active ? 0x8a3020 : (hover ? 0x6e281c : 0x5a1c13));
   });
   map3d.labels.forEach(function (sp) {
     var active = sp.userData.id === map3d.active;
-    sp.scale.set(active ? 8.1 : 7.4, active ? 2.8 : 2.55, 1);
+    sp.scale.set(active ? 9.4 : 8.6, active ? 3.22 : 2.95, 1);
   });
 }
 
@@ -9303,7 +9742,38 @@ function resizeMap3D() {
   map3d.camera.updateProjectionMatrix();
 }
 
+/* 按整图包围盒取景：北朝上、全图居中、留 16% 余量，抬升前后都在同一位置 */
+function frameMap3D() {
+  if (!map3d.ready || !map3d.bounds) return;
+  var b = map3d.bounds, cam = map3d.camera, ct = map3d.controls;
+  var w = Math.max(1, b.x1 - b.x0), d = Math.max(1, b.z1 - b.z0);
+  var elev = 46 * Math.PI / 180;
+  var vfov = cam.fov * Math.PI / 180;
+  var aspect = cam.aspect || 1;
+  var hfov = 2 * Math.atan(Math.tan(vfov / 2) * aspect);
+  var pad = 1.30;
+  var dist = Math.max(
+    (d * Math.sin(elev) * pad) / (2 * Math.tan(vfov / 2)),
+    (w * pad) / (2 * Math.tan(hfov / 2))
+  );
+  var tz = b.cz + 2.5;                       // 透视下近端（南）更长，取景中心略微南移才上下均衡
+  cam.position.set(b.cx, 1.2 + Math.sin(elev) * dist, tz + Math.cos(elev) * dist);
+  ct.target.set(b.cx, 1.2, tz);
+  cam.lookAt(ct.target);
+  map3d.goal = null;
+  ct.update();
+}
+
 function map3DLoop() {
+  if (map3d.ready && typeof map3d.flatT === "number" && map3d.flatT < 1) {
+    map3d.flatT = Math.min(1, map3d.flatT + 0.016);
+    var fe = map3d.flatT * map3d.flatT * (3 - 2 * map3d.flatT);
+    for (var gi = 0; gi < map3d.groups.length; gi++) map3d.groups[gi].scale.y = 0.02 + 0.98 * fe;
+  }
+  if (map3d.flows && map3d.flows.length) {
+    var t = (map3d.flowT = (map3d.flowT || 0) + 0.016);
+    for (var fi = 0; fi < map3d.flows.length; fi++) map3d.flows[fi].uniforms.uTime.value = t;
+  }
   if (!map3d.on) return;
   map3d.raf = requestAnimationFrame(map3DLoop);
   if (map3d.goal) {
@@ -9314,7 +9784,7 @@ function map3DLoop() {
   map3d.renderer.render(map3d.scene, map3d.camera);
 }
 
-function setMap3D(on) {
+function applyMap3D(on) {
   var canvas = document.getElementById("mapCanvas");
   var btn = document.getElementById("map3dBtn");
   var hint = document.getElementById("mapHint");
@@ -9331,6 +9801,7 @@ function setMap3D(on) {
     map3d.on = true;
     resizeMap3D();
     showDistrict(map3d.active || "xiangcheng");
+    frameMap3D();                        // 2D 的构图 → 3D 的构图：整图居中、北朝上、不裁切
     if (hint) hint.textContent = "拖拽旋转 · 滚轮缩放 · 点击区县";
     if (!map3d.raf) map3DLoop();
   } else {
@@ -9344,12 +9815,54 @@ function setMap3D(on) {
   }
 }
 
+function isMapViewActive() {
+  var v = document.getElementById("view-map");
+  return !!(v && v.classList.contains("active"));
+}
+
+/* 2D → 3D：先让轮廓从空白爬到整张图，再暖白过曝，等到爆炸峰值之后才抬升 3D。
+   3D → 2D：只从 t=0 重走一遍，绝不播放爆炸。 */
+function setMap3D(on) {
+  if (on) {
+    if (!map3d.ready && !ensureMap3D()) {
+      var hint0 = document.getElementById("mapHint");
+      if (hint0) hint0.textContent = "当前浏览器不支持 3D，已保留 2D 地图 · 底图：公开行政区划边界";
+      MapWalk.start(false);                // 没有 3D 也要把 2D 轮廓走完，别留一张空图
+      return;
+    }
+    MapWalk.start(true, function () {
+      /* 峰值回调：此刻整屏已被暖白盖住，抬升最不露痕迹 */
+      applyMap3D(true);
+      var host = document.getElementById("map3d");
+      if (host) {
+        host.style.opacity = "0";
+        void host.offsetWidth;
+        host.style.transition = "opacity .7s ease";
+        host.style.opacity = "1";
+      }
+      if (map3d.ready) map3d.flatT = 0;
+    });
+  } else {
+    /* 先复位并起跑，这时 2D 还藏在 mode-3d 后面，不会闪出上一轮整张全亮的残影 */
+    if (isMapViewActive()) MapWalk.start(false);
+    else MapWalk.stop();
+    applyMap3D(false);
+  }
+}
+
 function enableMap3DAuto() {
   if (!map3d.tried) setMap3D(true);
 }
 
 var map3dBtn = document.getElementById("map3dBtn");
 if (map3dBtn) map3dBtn.addEventListener("click", function () { setMap3D(!map3d.on); });
+
+var mapReplayBtn = document.getElementById("mapReplayBtn");
+if (mapReplayBtn) mapReplayBtn.addEventListener("click", function () {
+  MapWalk.stop();
+  if (map3d.on) applyMap3D(false);
+  MapWalk.start(false);                  // 重播只走线，不爆炸
+});
 
   /* ================= 土楼 · 场景 ================= */
   var TULOU = {
